@@ -1,0 +1,117 @@
+# Render Blueprint — MO-Bot (KLH AI Tutor)
+# Docs: https://render.com/docs/blueprint-spec
+#
+# Architecture Note:
+# Render does NOT run Docker Compose directly. This Blueprint deploys:
+#   1. mobot-api      (Consolidated FastAPI Gateway Web Service, Docker runtime)
+#   2. mobot-frontend (React + Vite Static Site with SPA rewrite /* -> /index.html)
+#
+# Optional Separate Private Microservices:
+# Uncomment the `mobot-rag-service` / `mobot-voice-service` pserv blocks below
+# when deploying on a Render paid plan that supports private networking + larger memory.
+# Never expose private internal microservices publicly unless explicitly required.
+
+services:
+  - type: web
+    name: mobot-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    region: singapore
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    disk:
+      name: mobot-persistent-data
+      mountPath: /var/data
+      sizeGB: 5
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: ALLOW_LOCAL_FALLBACK
+        value: "false"
+      - key: ENABLE_SEED_DEMO
+        value: "true"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.0-flash
+      - key: MONGODB_URI
+        sync: false
+      - key: MONGODB_DATABASE
+        value: mobot
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: JWT_ALGORITHM
+        value: HS256
+      - key: ACCESS_TOKEN_EXPIRE_MINUTES
+        value: "15"
+      - key: REFRESH_TOKEN_EXPIRE_DAYS
+        value: "7"
+      - key: FRONTEND_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: CHROMA_HOST
+        value: ""
+      - key: CHROMA_PORT
+        value: "8000"
+      - key: CHROMA_PERSIST_DIRECTORY
+        value: /var/data/chroma
+      - key: MEDIA_DIRECTORY
+        value: /var/data/media
+      - key: OLLAMA_BASE_URL
+        value: ""
+      - key: OLLAMA_MODEL
+        value: gemma3:4b
+      - key: PIPER_MODEL_PATH
+        value: ""
+      - key: WHISPER_MODEL
+        value: base
+      - key: RAG_SERVICE_URL
+        value: ""
+      - key: LESSON_SERVICE_URL
+        value: ""
+      - key: VOICE_SERVICE_URL
+        value: ""
+
+  - type: web
+    name: mobot-frontend
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    autoDeploy: true
+    envVars:
+      - key: VITE_API_BASE_URL
+        sync: false
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+
+# --- Optional Private Microservices (Paid Render Plans) ---
+# - type: pserv
+#   name: mobot-rag-service
+#   runtime: docker
+#   rootDir: backend
+#   dockerfilePath: ./Dockerfile
+#   dockerCommand: uvicorn microservices.rag_service.main:app --host 0.0.0.0 --port 8002
+#   plan: starter
+#   region: singapore
+#   envVars:
+#     - key: MONGODB_URI
+#       sync: false
+#     - key: CHROMA_PERSIST_DIRECTORY
+#       value: /var/data/chroma
+#
+# - type: pserv
+#   name: mobot-voice-service
+#   runtime: docker
+#   rootDir: backend
+#   dockerfilePath: ./Dockerfile
+#   dockerCommand: uvicorn microservices.voice_service.main:app --host 0.0.0.0 --port 8004
+#   plan: standard
+#   region: singapore

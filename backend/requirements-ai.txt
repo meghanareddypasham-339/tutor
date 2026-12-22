@@ -1,0 +1,8 @@
+# Full AI / Offline / Microservices extras (install in Docker or local offline mode)
+google-genai>=0.8.0
+chromadb>=0.5.15
+sentence-transformers>=3.2.0
+edge-tts>=6.1.18
+faster-whisper>=1.0.3
+piper-tts>=1.2.0
+graphviz>=0.20.3

@@ -1,0 +1,108 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    font-family: 'Nunito', system-ui, -apple-system, sans-serif;
+    background-color: #FFF8ED;
+    color: #31243E;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    color: #31243E;
+  }
+
+  *:focus-visible {
+    outline: 3px solid rgba(184, 0, 25, 0.45);
+    outline-offset: 2px;
+  }
+}
+
+.high-contrast body,
+body.high-contrast {
+  background-color: #FFFFFF !important;
+  color: #141414 !important;
+}
+
+body.font-large {
+  font-size: 112%;
+}
+
+body.font-xlarge {
+  font-size: 122%;
+}
+
+/* Soft glassmorphism cards */
+.glass-card {
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1.5px solid rgba(233, 213, 255, 0.7);
+}
+
+.pastel-grid-bg {
+  background-image:
+    radial-gradient(circle at 12% 18%, rgba(252, 231, 243, 0.85) 0%, transparent 38%),
+    radial-gradient(circle at 86% 12%, rgba(233, 213, 255, 0.75) 0%, transparent 40%),
+    radial-gradient(circle at 80% 85%, rgba(209, 250, 229, 0.65) 0%, transparent 38%),
+    radial-gradient(circle at 18% 82%, rgba(255, 221, 210, 0.6) 0%, transparent 38%);
+}
+
+/* Cute decorative animations */
+@keyframes float-slow {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-9px) rotate(1.5deg); }
+}
+
+@keyframes float-alt {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-12px) rotate(-2deg); }
+}
+
+@keyframes twinkle {
+  0%, 100% { opacity: 0.45; transform: scale(0.92); }
+  50% { opacity: 1; transform: scale(1.12); }
+}
+
+@keyframes sound-bar {
+  0%, 100% { transform: scaleY(0.3); }
+  50% { transform: scaleY(1); }
+}
+
+.animate-float-slow {
+  animation: float-slow 4.6s ease-in-out infinite;
+}
+
+.animate-float-alt {
+  animation: float-alt 5.4s ease-in-out infinite;
+}
+
+.animate-twinkle {
+  animation: twinkle 2.8s ease-in-out infinite;
+}
+
+.sound-bar {
+  animation: sound-bar 0.7s ease-in-out infinite;
+  transform-origin: bottom;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-slow,
+  .animate-float-alt,
+  .animate-twinkle,
+  .sound-bar {
+    animation: none !important;
+  }
+}
+
+/* Print certificate cleanly */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
+}

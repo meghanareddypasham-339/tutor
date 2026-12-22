@@ -1,0 +1,74 @@
+====================================================================================================
+                       REDIS & MICROSERVICES BACKEND DEVELOPMENT MATERIAL
+                      Course: Database Systems Engineering & Distributed Backend
+====================================================================================================
+
+1. INTRODUCTION TO REDIS (REMOTE DICTIONARY SERVER)
+----------------------------------------------------------------------------------------------------
+Redis is an open-source, in-memory data structure store used as a database, cache, streaming engine, 
+and message broker. Because it keeps all data in RAM, read and write operations take sub-millisecond 
+times, making it the preferred choice for high-throughput distributed applications.
+
+Key Characteristics:
+- In-Memory Performance: Low latency (<1ms execution time).
+- Key-Value Model: Data is stored as key-value pairs where keys are strings and values can be simple 
+  strings or complex data structures.
+- Persistence Options:
+  1. RDB (Redis Database File): Point-in-time snapshots created at configured intervals.
+  2. AOF (Append-Only File): Logs every write operation received by the server.
+- Single-Threaded Event Loop: Solves concurrency & race condition issues using an asynchronous I/O 
+  multiplexing event loop.
+
+2. CORE DATA STRUCTURES
+----------------------------------------------------------------------------------------------------
+1. Strings: Text, integers, binary data (up to 512MB). Commands: SET, GET, INCR, SETEX.
+2. Hashes: Field-value pairs representing object properties. Commands: HSET, HGET, HGETALL.
+3. Lists: Collections of ordered strings sorted by insertion order. Commands: LPUSH, RPUSH, LPOP, RPOP.
+4. Sets: Unordered collections of unique strings. Commands: SADD, SMEMBERS, SISMEMBER.
+5. Sorted Sets (ZSet): Sets ordered by a numeric score. Commands: ZADD, ZRANGE, ZREVRANGE.
+6. Pub/Sub: Real-time messaging channels for publisher-subscriber communication.
+
+3. REDIS IN MICROSERVICES ARCHITECTURE
+----------------------------------------------------------------------------------------------------
+Microservices require decoupled, state-agnostic service instances. Redis plays several critical roles:
+
+A. Session & State Storage: Offloads user sessions, OTPs, and authentication tokens from stateless web servers.
+B. Caching Layer (Cache-Aside Pattern): Reduces database workload by serving frequent queries directly from RAM.
+C. Distributed Locking: Uses Redlock algorithm or SETNX (Set if Not Exists) to prevent race conditions across nodes.
+D. Rate Limiting: Tracks user request counts over rolling time windows (e.g., max 10 requests per minute).
+E. Automatic TTL Expiration: Automatically evicts temporary data like One-Time Passwords (OTPs), verification links, 
+   or transient cart items without requiring background clean-up cron jobs.
+
+4. FASTAPI + REDIS OTP SERVICE CODE BREAKDOWN
+----------------------------------------------------------------------------------------------------
+The snippet provided by Dr. Sasidhar K implements a complete, stateless OTP generation and verification microservice:
+
+Code Architecture:
+- Framework: FastAPI (ASGI high-performance web framework).
+- Data Validation: Pydantic schemas (OTPRequest, OTPVerifyRequest).
+- Key-Value Store: Redis Python Client (`redis.Redis`).
+
+Key Functions:
+1. `/generate-otp` (POST):
+   - Accepts `user_id`.
+   - Generates a random 6-digit numeric OTP using `random.randint(100000, 999999)`.
+   - Constructs a unique key: `otp:{user_id}`.
+   - Saves to Redis with automatic 60-second expiration: `r.setex(key, 60, otp)`.
+   - Returns successful JSON payload with expiration details.
+
+2. `/verify-otp` (POST):
+   - Accepts `user_id` and `otp`.
+   - Queries Redis using key `otp:{user_id}`: `stored_otp = r.get(key)`.
+   - Check 1: If `stored_otp is None`, returns `{"message": "OTP Expired"}` (handles TTL expiry).
+   - Check 2: If `stored_otp == request.otp`, invalidates key immediately `r.delete(key)` to prevent OTP reuse 
+     and returns `{"message": "OTP verified successfully"}`.
+   - Check 3: If OTP mismatch occurs, returns `{"message": "Invalid OTP"}`.
+
+5. ADVANTAGES & BEST PRACTICES
+----------------------------------------------------------------------------------------------------
+- Ephemeral Data Management: Redis automatically handles TTL deletion, avoiding database bloat.
+- Replay Attack Prevention: Deleting the OTP upon successful verification guarantees single-use security.
+- Scalability: Any microservice instance in a cluster can read/write to the centralized Redis instance.
+- Scaled Security Enhancement: Combine with Redis Hashing (`HMSET`) and Rate-Limiting (`INCR` + `EXPIRE`).
+
+====================================================================================================

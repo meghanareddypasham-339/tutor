@@ -1,0 +1,169 @@
+# Local Development & Genuine Offline Classroom Mode
+# Run: docker compose up --build
+# After images and Ollama Gemma model are pulled, this full stack runs WITHOUT internet access.
+
+services:
+  mongodb:
+    image: mongo:7.0
+    container_name: mobot-mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  chromadb:
+    image: chromadb/chroma:0.5.20
+    container_name: mobot-chromadb
+    restart: unless-stopped
+    ports:
+      - "8001:8000"
+    volumes:
+      - chroma_data:/chroma/chroma
+    environment:
+      - IS_PERSISTENT=TRUE
+      - ANONYMIZED_TELEMETRY=FALSE
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: mobot-ollama
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+    # After starting, pull Gemma locally once while online:
+    # docker exec -it mobot-ollama ollama pull gemma3:4b
+
+  rag-service:
+    build:
+      context: ./backend
+      args:
+        INSTALL_AI_EXTRAS: "true"
+    container_name: mobot-rag-service
+    command: ["uvicorn", "microservices.rag_service.main:app", "--host", "0.0.0.0", "--port", "8002"]
+    environment:
+      - MONGODB_URI=mongodb://mongodb:27017
+      - MONGODB_DATABASE=mobot
+      - CHROMA_HOST=chromadb
+      - CHROMA_PORT=8000
+      - ALLOW_LOCAL_FALLBACK=false
+    depends_on:
+      - mongodb
+      - chromadb
+    expose:
+      - "8002"
+
+  lesson-service:
+    build:
+      context: ./backend
+      args:
+        INSTALL_AI_EXTRAS: "true"
+    container_name: mobot-lesson-service
+    command: ["uvicorn", "microservices.lesson_service.main:app", "--host", "0.0.0.0", "--port", "8003"]
+    environment:
+      - MONGODB_URI=mongodb://mongodb:27017
+      - MONGODB_DATABASE=mobot
+      - CHROMA_HOST=chromadb
+      - CHROMA_PORT=8000
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - OLLAMA_MODEL=${OLLAMA_MODEL:-gemma3:4b}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-2.0-flash}
+      - ALLOW_LOCAL_FALLBACK=false
+    depends_on:
+      - mongodb
+      - chromadb
+      - ollama
+    expose:
+      - "8003"
+
+  voice-service:
+    build:
+      context: ./backend
+      args:
+        INSTALL_AI_EXTRAS: "true"
+    container_name: mobot-voice-service
+    command: ["uvicorn", "microservices.voice_service.main:app", "--host", "0.0.0.0", "--port", "8004"]
+    environment:
+      - MEDIA_DIRECTORY=/data/media
+      - PIPER_MODEL_PATH=${PIPER_MODEL_PATH:-/models/piper/en_US-lessac-medium.onnx}
+      - WHISPER_MODEL=${WHISPER_MODEL:-base}
+    volumes:
+      - media_data:/data/media
+      - ./backend/models:/models:ro
+    expose:
+      - "8004"
+
+  gateway:
+    build:
+      context: ./backend
+      args:
+        INSTALL_AI_EXTRAS: "true"
+    container_name: mobot-gateway
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - APP_ENV=production
+      - PORT=8000
+      - MONGODB_URI=mongodb://mongodb:27017
+      - MONGODB_DATABASE=mobot
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:-local-offline-mobot-secret-change-in-production-64chars}
+      - JWT_ALGORITHM=HS256
+      - ACCESS_TOKEN_EXPIRE_MINUTES=15
+      - REFRESH_TOKEN_EXPIRE_DAYS=7
+      - FRONTEND_URL=http://localhost:5173
+      - CORS_ORIGINS=http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173
+      - CHROMA_HOST=chromadb
+      - CHROMA_PORT=8000
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - OLLAMA_MODEL=${OLLAMA_MODEL:-gemma3:4b}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-2.0-flash}
+      - PIPER_MODEL_PATH=${PIPER_MODEL_PATH:-/models/piper/en_US-lessac-medium.onnx}
+      - WHISPER_MODEL=${WHISPER_MODEL:-base}
+      - MEDIA_DIRECTORY=/data/media
+      - RAG_SERVICE_URL=http://rag-service:8002
+      - LESSON_SERVICE_URL=http://lesson-service:8003
+      - VOICE_SERVICE_URL=http://voice-service:8004
+      - ALLOW_LOCAL_FALLBACK=false
+      - ENABLE_SEED_DEMO=true
+    volumes:
+      - media_data:/data/media
+      - chroma_data:/data/chroma
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      chromadb:
+        condition: service_started
+      ollama:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: http://localhost:8000/api/v1
+    container_name: mobot-frontend
+    restart: unless-stopped
+    ports:
+      - "5173:80"
+    depends_on:
+      - gateway
+
+volumes:
+  mongo_data:
+  chroma_data:
+  ollama_models:
+  media_data:
