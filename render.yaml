@@ -3,8 +3,14 @@
 #
 # Architecture Note:
 # Render does NOT run Docker Compose directly. This Blueprint deploys:
-#   1. mobot-api      (Consolidated FastAPI Gateway Web Service, Docker runtime)
-#   2. mobot-frontend (React + Vite Static Site with SPA rewrite /* -> /index.html)
+#   1. mobot-api      (Consolidated FastAPI Gateway Web Service, Docker runtime, Free tier)
+#   2. mobot-frontend (React + Vite Static Site with SPA rewrite /* -> /index.html, Free tier)
+#
+# Production Persistence Note:
+# Render's Free plan has no persistent disk and sleeps after 15 min idle.
+# Add your real `MONGODB_URI` (MongoDB Atlas) and `GEMINI_API_KEY` in the Render
+# Dashboard Environment tab (and switch ALLOW_LOCAL_FALLBACK to "false") for
+# permanent database storage and Gemini Flash AI.
 #
 # Optional Separate Private Microservices:
 # Uncomment the `mobot-rag-service` / `mobot-voice-service` pserv blocks below
@@ -17,29 +23,25 @@ services:
     runtime: docker
     rootDir: backend
     dockerfilePath: ./Dockerfile
-    plan: starter
+    plan: free
     region: singapore
     healthCheckPath: /api/v1/health
     autoDeploy: true
-    disk:
-      name: mobot-persistent-data
-      mountPath: /var/data
-      sizeGB: 5
     envVars:
       - key: APP_ENV
         value: production
       - key: PORT
-        value: 10000
+        value: "10000"
       - key: ALLOW_LOCAL_FALLBACK
-        value: "false"
+        value: "true"
       - key: ENABLE_SEED_DEMO
         value: "true"
       - key: GEMINI_API_KEY
-        sync: false
+        value: ""
       - key: GEMINI_MODEL
         value: gemini-2.0-flash
       - key: MONGODB_URI
-        sync: false
+        value: ""
       - key: MONGODB_DATABASE
         value: mobot
       - key: JWT_SECRET_KEY
@@ -51,17 +53,17 @@ services:
       - key: REFRESH_TOKEN_EXPIRE_DAYS
         value: "7"
       - key: FRONTEND_URL
-        sync: false
+        value: https://mobot-frontend.onrender.com
       - key: CORS_ORIGINS
-        sync: false
+        value: https://mobot-frontend.onrender.com
       - key: CHROMA_HOST
         value: ""
       - key: CHROMA_PORT
         value: "8000"
       - key: CHROMA_PERSIST_DIRECTORY
-        value: /var/data/chroma
+        value: /tmp/chroma
       - key: MEDIA_DIRECTORY
-        value: /var/data/media
+        value: /tmp/media
       - key: OLLAMA_BASE_URL
         value: ""
       - key: OLLAMA_MODEL
@@ -86,7 +88,7 @@ services:
     autoDeploy: true
     envVars:
       - key: VITE_API_BASE_URL
-        sync: false
+        value: https://mobot-api.onrender.com/api/v1
     routes:
       - type: rewrite
         source: /*
